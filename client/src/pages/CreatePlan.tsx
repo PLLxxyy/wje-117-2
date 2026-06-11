@@ -1,6 +1,27 @@
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+
+interface Template {
+  id: number;
+  name: string;
+  level: 'beginner' | 'intermediate' | 'advanced';
+  distance: 'full' | 'half';
+  weeks: number;
+  description: string;
+  creator_name?: string;
+}
+
+const levelLabels: Record<string, string> = { beginner: '入门', intermediate: '中级', advanced: '进阶' };
+const distanceLabels: Record<string, string> = { half: '半马', full: '全马' };
+
+function getDefaultTime(event: 'full' | 'half', level: 'beginner' | 'intermediate' | 'advanced'): number {
+  const timeMap: Record<string, Record<string, number>> = {
+    half: { beginner: 120, intermediate: 105, advanced: 90 },
+    full: { beginner: 270, intermediate: 240, advanced: 210 },
+  };
+  return timeMap[event]?.[level] ?? (event === 'half' ? 120 : 240);
+}
 
 export default function CreatePlan() {
   const navigate = useNavigate();
@@ -8,8 +29,48 @@ export default function CreatePlan() {
   const [targetTime, setTargetTime] = useState(120);
   const [currentLevel, setCurrentLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('beginner');
   const [trainingDays, setTrainingDays] = useState(4);
+  const [totalWeeks, setTotalWeeks] = useState(12);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
+
+  useEffect(() => {
+    loadTemplates();
+  }, []);
+
+  async function loadTemplates() {
+    try {
+      const data = await api.getPlanTemplates();
+      setTemplates(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setTemplatesLoading(false);
+    }
+  }
+
+  function handleSelectTemplate(template: Template) {
+    setSelectedTemplateId(template.id);
+    setTargetEvent(template.distance);
+    setCurrentLevel(template.level);
+    setTotalWeeks(template.weeks);
+    const defaultTime = getDefaultTime(template.distance, template.level);
+    setTargetTime(defaultTime);
+  }
+
+  function handleTargetEventChange(event: 'full' | 'half') {
+    setTargetEvent(event);
+    setTargetTime(getDefaultTime(event, currentLevel));
+    setSelectedTemplateId(null);
+  }
+
+  function handleLevelChange(level: 'beginner' | 'intermediate' | 'advanced') {
+    setCurrentLevel(level);
+    setTargetTime(getDefaultTime(targetEvent, level));
+    setSelectedTemplateId(null);
+  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -22,6 +83,8 @@ export default function CreatePlan() {
         target_time: targetTime,
         current_level: currentLevel,
         training_days: trainingDays,
+        total_weeks: totalWeeks,
+        template_id: selectedTemplateId ?? undefined,
       });
       navigate('/calendar');
     } catch (err: any) {
@@ -32,8 +95,82 @@ export default function CreatePlan() {
   };
 
   return (
-    <div style={{ maxWidth: 560, margin: '0 auto' }}>
+    <div style={{ maxWidth: 720, margin: '0 auto' }}>
       <h1 className="page-title">创建训练计划</h1>
+
+      <div className="card" style={{ marginBottom: 24 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 600 }}>选择训练模板</h3>
+          <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>可快速选用预设方案</span>
+        </div>
+
+        {templatesLoading ? (
+          <div className="empty-state"><p>加载中...</p></div>
+        ) : templates.length === 0 ? (
+          <div className="empty-state" style={{ padding: 20 }}>
+            <p style={{ margin: 0 }}>暂无训练模板，可手动填写参数</p>
+          </div>
+        ) : (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+            gap: 12,
+          }}>
+            {templates.map(t => (
+              <div
+                key={t.id}
+                onClick={() => handleSelectTemplate(t)}
+                style={{
+                  padding: 14,
+                  border: `2px solid ${selectedTemplateId === t.id ? 'var(--primary)' : 'var(--gray-200)'}`,
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  background: selectedTemplateId === t.id ? 'var(--primary-light)' : 'white',
+                  transition: 'all 0.15s',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{t.name}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
+                  <span className="badge badge-primary" style={{ fontSize: 11 }}>{levelLabels[t.level]}</span>
+                  <span className="badge badge-warning" style={{ fontSize: 11 }}>{distanceLabels[t.distance]}</span>
+                </div>
+                <p style={{ color: 'var(--gray-600)', fontSize: 12, marginBottom: 8, lineHeight: 1.4 }}>
+                  {t.description || '暂无说明'}
+                </p>
+                <span style={{ fontSize: 11, color: 'var(--gray-500)' }}>
+                  {t.weeks} 周
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {selectedTemplateId !== null && (
+          <div style={{
+            marginTop: 12,
+            padding: 10,
+            background: 'var(--primary-light)',
+            borderRadius: 6,
+            fontSize: 13,
+            color: 'var(--primary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}>
+            <span>已选用模板，参数已自动填充。您也可以在下方手动调整。</span>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => setSelectedTemplateId(null)}
+              style={{ fontSize: 12, padding: '4px 10px' }}
+            >
+              清除选用
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="card">
         {error && <div className="error-msg">{error}</div>}
@@ -48,10 +185,7 @@ export default function CreatePlan() {
               ].map(opt => (
                 <div
                   key={opt.value}
-                  onClick={() => {
-                    setTargetEvent(opt.value);
-                    setTargetTime(opt.value === 'half' ? 120 : 240);
-                  }}
+                  onClick={() => handleTargetEventChange(opt.value)}
                   style={{
                     flex: 1,
                     padding: 16,
@@ -80,7 +214,7 @@ export default function CreatePlan() {
                 max={targetEvent === 'half' ? 180 : 360}
                 step={5}
                 value={targetTime}
-                onChange={e => setTargetTime(Number(e.target.value))}
+                onChange={e => { setTargetTime(Number(e.target.value)); setSelectedTemplateId(null); }}
                 style={{ flex: 1 }}
               />
               <span style={{
@@ -107,7 +241,7 @@ export default function CreatePlan() {
               ].map(opt => (
                 <div
                   key={opt.value}
-                  onClick={() => setCurrentLevel(opt.value)}
+                  onClick={() => handleLevelChange(opt.value)}
                   style={{
                     flex: 1,
                     padding: 14,
@@ -126,17 +260,32 @@ export default function CreatePlan() {
             </div>
           </div>
 
-          <div className="input-group">
-            <label>每周可训练天数：{trainingDays} 天</label>
-            <input
-              type="range"
-              min={3}
-              max={6}
-              value={trainingDays}
-              onChange={e => setTrainingDays(Number(e.target.value))}
-            />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gray-500)' }}>
-              <span>3天</span><span>4天</span><span>5天</span><span>6天</span>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <div className="input-group">
+              <label>每周可训练天数：{trainingDays} 天</label>
+              <input
+                type="range"
+                min={3}
+                max={6}
+                value={trainingDays}
+                onChange={e => { setTrainingDays(Number(e.target.value)); setSelectedTemplateId(null); }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gray-500)' }}>
+                <span>3天</span><span>4天</span><span>5天</span><span>6天</span>
+              </div>
+            </div>
+            <div className="input-group">
+              <label>训练总周数：{totalWeeks} 周</label>
+              <input
+                type="range"
+                min={4}
+                max={24}
+                value={totalWeeks}
+                onChange={e => { setTotalWeeks(Number(e.target.value)); setSelectedTemplateId(null); }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gray-500)' }}>
+                <span>4周</span><span>12周</span><span>18周</span><span>24周</span>
+              </div>
             </div>
           </div>
 

@@ -36,13 +36,13 @@ function baseWeeklyVolume(level: string, event: string): number {
 }
 
 /**
- * 生成12周训练计划
+ * 生成训练计划
  */
 export function generatePlan(input: PlanInput): GeneratedPlanDay[] {
   const days: GeneratedPlanDay[] = [];
   const paces = calculatePaces(input);
   const baseVolume = baseWeeklyVolume(input.current_level, input.target_event);
-  const totalWeeks = 12;
+  const totalWeeks = input.total_weeks && input.total_weeks >= 4 && input.total_weeks <= 24 ? input.total_weeks : 12;
   const trainDays = input.training_days;
 
   for (let week = 1; week <= totalWeeks; week++) {

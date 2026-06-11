@@ -5,6 +5,17 @@ import { PlanInput } from '../types';
 
 const router = Router();
 
+// GET /api/plans/templates - 获取训练模板列表（普通用户可访问）
+router.get('/templates', (req: Request, res: Response) => {
+  const templates = db.prepare(`
+    SELECT t.*, u.username as creator_name
+    FROM templates t
+    JOIN users u ON t.created_by = u.id
+    ORDER BY t.created_at DESC
+  `).all();
+  res.json(templates);
+});
+
 // POST /api/plans - 创建训练计划
 router.post('/', (req: Request, res: Response) => {
   const userId = req.user!.userId;
@@ -15,13 +26,15 @@ router.post('/', (req: Request, res: Response) => {
     return;
   }
 
+  const totalWeeks = input.total_weeks && input.total_weeks >= 4 && input.total_weeks <= 24 ? input.total_weeks : 12;
+
   // Deactivate previous active plans
   db.prepare("UPDATE plans SET status = 'completed' WHERE user_id = ? AND status = 'active'").run(userId);
 
   // Create plan
   const result = db.prepare(
-    'INSERT INTO plans (user_id, target_event, target_time, current_level, training_days, total_weeks) VALUES (?, ?, ?, ?, ?, 12)'
-  ).run(userId, input.target_event, input.target_time, input.current_level, input.training_days);
+    'INSERT INTO plans (user_id, target_event, target_time, current_level, training_days, total_weeks) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(userId, input.target_event, input.target_time, input.current_level, input.training_days, totalWeeks);
 
   const planId = result.lastInsertRowid as number;
 

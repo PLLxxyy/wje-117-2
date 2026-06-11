@@ -61,12 +61,13 @@ export interface CoachNote {
 export interface Template {
   id: number;
   name: string;
-  level: string;
-  distance: string;
+  level: 'beginner' | 'intermediate' | 'advanced';
+  distance: 'full' | 'half';
   weeks: number;
   description: string;
   created_by: number;
   created_at: string;
+  creator_name?: string;
 }
 
 export interface Event {
@@ -83,6 +84,8 @@ export interface PlanInput {
   target_time: number;
   current_level: 'beginner' | 'intermediate' | 'advanced';
   training_days: number;
+  total_weeks?: number;
+  template_id?: number;
 }
 
 export interface GeneratedPlanDay {

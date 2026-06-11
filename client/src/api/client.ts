@@ -78,6 +78,10 @@ class ApiClient {
     });
   }
 
+  async getPlanTemplates() {
+    return this.request<any[]>('/plans/templates');
+  }
+
   async getActivePlan() {
     return this.request<any>('/plans/active');
   }

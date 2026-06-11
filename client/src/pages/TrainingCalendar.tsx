@@ -22,16 +22,14 @@ export default function TrainingCalendar() {
       const data = await api.getActivePlan();
       setPlan(data);
       if (data?.days?.length > 0) {
-        // Find current week based on plan start
-        const weeksActive = data.days.filter((d: any) => d.workout_type !== 'rest').length;
+        const actualTotalWeeks = data.total_weeks || Math.max(...data.days.map((d: any) => d.week_number));
         const checkinWeeks = new Set(data.checkins?.map((c: any) => {
           const day = data.days.find((d: any) => d.id === c.plan_day_id);
           return day?.week_number;
         }) || []);
-        // Set to next unchecked week or max week
         let maxCheckedWeek = 0;
         checkinWeeks.forEach(w => { if (w && w > maxCheckedWeek) maxCheckedWeek = w; });
-        setCurrentWeek(Math.min(maxCheckedWeek + 1, 12));
+        setCurrentWeek(Math.min(maxCheckedWeek + 1, actualTotalWeeks));
       }
     } catch (err) {
       console.error(err);
@@ -71,7 +69,7 @@ export default function TrainingCalendar() {
     checkinMap.set(c.plan_day_id, c);
   });
 
-  const totalWeeks = 12;
+  const totalWeeks = plan.total_weeks || Math.max(...(plan.days?.map((d: any) => d.week_number) || [12]));
 
   return (
     <div>

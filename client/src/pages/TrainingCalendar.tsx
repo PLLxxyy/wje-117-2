@@ -5,6 +5,16 @@ import CalendarDay from '../components/CalendarDay';
 
 const DAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
+function calcTotalWeeks(plan: any): number {
+  if (plan?.total_weeks && typeof plan.total_weeks === 'number' && plan.total_weeks > 0) {
+    return plan.total_weeks;
+  }
+  if (plan?.days?.length > 0) {
+    return plan.days.reduce((max: number, d: any) => Math.max(max, d.week_number), 0);
+  }
+  return 12;
+}
+
 export default function TrainingCalendar() {
   const [plan, setPlan] = useState<any>(null);
   const [currentWeek, setCurrentWeek] = useState(1);
@@ -22,7 +32,7 @@ export default function TrainingCalendar() {
       const data = await api.getActivePlan();
       setPlan(data);
       if (data?.days?.length > 0) {
-        const actualTotalWeeks = data.total_weeks || Math.max(...data.days.map((d: any) => d.week_number));
+        const actualTotalWeeks = calcTotalWeeks(data);
         const checkinWeeks = new Set(data.checkins?.map((c: any) => {
           const day = data.days.find((d: any) => d.id === c.plan_day_id);
           return day?.week_number;
@@ -69,7 +79,7 @@ export default function TrainingCalendar() {
     checkinMap.set(c.plan_day_id, c);
   });
 
-  const totalWeeks = plan.total_weeks || Math.max(...(plan.days?.map((d: any) => d.week_number) || [12]));
+  const totalWeeks = calcTotalWeeks(plan);
 
   return (
     <div>
